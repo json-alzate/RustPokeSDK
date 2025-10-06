@@ -201,11 +201,29 @@ pub extern "system" fn Java_com_poke_1sdk_PokeSDK_multiplyByTwo<'a>(
 fn get_pokemon_info_sync(pokemon_id: i32) -> Result<PokemonResult, String> {
     let url = format!("https://pokeapi.co/api/v2/pokemon/{}", pokemon_id);
     
-    let response = ureq::get(&url).call()
-        .map_err(|e| format!("Error haciendo request: {}", e))?;
+    // Configurar timeout y headers
+    let agent = ureq::AgentBuilder::new()
+        .timeout(std::time::Duration::from_secs(30))
+        .user_agent("PokeSDK-Android/1.0")
+        .build();
+    
+    let response = agent.get(&url)
+        .call()
+        .map_err(|e| {
+            let error_msg = format!("Error haciendo request a {}: {}", url, e);
+            
+            // Proporcionar información más específica según el tipo de error
+            if error_msg.contains("Dns Failed") || error_msg.contains("No address associated with hostname") {
+                format!("{} - Verifica tu conexión a internet y que el dispositivo pueda resolver DNS", error_msg)
+            } else if error_msg.contains("timeout") {
+                format!("{} - La petición tardó demasiado. Verifica tu conexión", error_msg)
+            } else {
+                error_msg
+            }
+        })?;
     
     if response.status() != 200 {
-        return Err(format!("Pokémon con ID {} no encontrado", pokemon_id));
+        return Err(format!("Pokémon con ID {} no encontrado (status: {})", pokemon_id, response.status()));
     }
     
     let text = response.into_string()
@@ -237,6 +255,67 @@ fn get_pokemon_info_sync(pokemon_id: i32) -> Result<PokemonResult, String> {
     })
 }
 
+// Función alternativa que intenta con IP directa si DNS falla
+#[cfg(target_os = "android")]
+fn get_pokemon_info_with_fallback(pokemon_id: i32) -> Result<PokemonResult, String> {
+    // Primero intentar con el dominio normal
+    match get_pokemon_info_sync(pokemon_id) {
+        Ok(result) => Ok(result),
+        Err(error) => {
+            // Si falla por DNS, intentar con IP directa
+            if error.contains("Dns Failed") || error.contains("No address associated with hostname") {
+                let ip_url = format!("https://104.21.76.139/api/v2/pokemon/{}", pokemon_id);
+                
+                let agent = ureq::AgentBuilder::new()
+                    .timeout(std::time::Duration::from_secs(30))
+                    .user_agent("PokeSDK-Android/1.0")
+                    .build();
+                
+                let response = agent.get(&ip_url)
+                    .set("Host", "pokeapi.co") // Importante: mantener el header Host
+                    .call()
+                    .map_err(|e| format!("Error con IP directa: {} - Error original: {}", e, error))?;
+                
+                if response.status() != 200 {
+                    return Err(format!("Pokémon con ID {} no encontrado (status: {}) - Error DNS original: {}", 
+                        pokemon_id, response.status(), error));
+                }
+                
+                let text = response.into_string()
+                    .map_err(|e| format!("Error leyendo respuesta de IP: {}", e))?;
+                
+                let pokemon_data: PokemonApiResponse = serde_json::from_str(&text)
+                    .map_err(|e| format!("Error parseando JSON de IP: {}", e))?;
+                
+                let types_str = pokemon_data.types
+                    .iter()
+                    .map(|t| t.type_info.name.clone())
+                    .collect::<Vec<String>>()
+                    .join(", ");
+                
+                let message = format!(
+                    "¡Encontré a {}! Es un Pokémon tipo {} con altura {} y peso {}. ¡Gracias por usar PokeSDK! (conectado via IP directa)",
+                    pokemon_data.name,
+                    types_str,
+                    pokemon_data.height,
+                    pokemon_data.weight
+                );
+                
+                Ok(PokemonResult {
+                    pokemon_id: pokemon_data.id,
+                    name: pokemon_data.name,
+                    height: pokemon_data.height,
+                    weight: pokemon_data.weight,
+                    message,
+                })
+            } else {
+                // Si no es un error de DNS, devolver el error original
+                Err(error)
+            }
+        }
+    }
+}
+
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_com_poke_1sdk_PokeSDK_getPokemonInfo<'a>(
@@ -244,7 +323,7 @@ pub extern "system" fn Java_com_poke_1sdk_PokeSDK_getPokemonInfo<'a>(
     _class: JClass<'a>,
     pokemon_id: jint,
 ) -> JString<'a> {
-    match get_pokemon_info_sync(pokemon_id) {
+    match get_pokemon_info_with_fallback(pokemon_id) {
         Ok(result) => {
             env.new_string(&result.message).expect("Error creando string JNI")
         },
