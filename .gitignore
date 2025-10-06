@@ -1,0 +1,53 @@
+# Rust
+/target/
+**/*.rs.bk
+Cargo.lock
+
+# WebAssembly
+/dist/wasm/
+/pkg/
+*.wasm
+
+# Android
+/dist/android/
+*.apk
+*.aab
+
+# iOS
+/dist/ios/
+*.ipa
+*.app
+*.dSYM/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Logs
+*.log
+
+# Dependencies
+node_modules/
+
+# Build artifacts
+*.o
+*.so
+*.a
+*.dylib
+*.dll
+
+# Temporary files
+*.tmp
+*.temp
