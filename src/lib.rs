@@ -34,7 +34,7 @@ use jni::{JNIEnv, objects::{JClass, JString}, sys::jint};
 
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_com_poke_sdk_PokeSDK_multiplyByTwo<'a>(
+pub extern "system" fn Java_com_poke_1sdk_PokeSDK_multiplyByTwo<'a>(
     env: JNIEnv<'a>,
     _class: JClass<'a>,
     number: jint,
