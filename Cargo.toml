@@ -13,6 +13,9 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+reqwest = { version = "0.11", features = ["json"], optional = true }
+tokio = { version = "1.0", features = ["rt", "rt-multi-thread", "macros"], optional = true }
+ureq = { version = "2.0", optional = true }
 
 [dependencies.wasm-bindgen]
 version = "0.2"
@@ -24,9 +27,10 @@ optional = true
 
 [features]
 default = []
+native = ["reqwest", "tokio"]
 wasm = ["wasm-bindgen", "js-sys"]
-android = []
-ios = []
+android = ["ureq"]
+ios = ["reqwest", "tokio"]
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
@@ -34,4 +38,6 @@ jni = "0.21"
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"
 js-sys = "0.3"
-web-sys = "0.3"
+web-sys = { version = "0.3", features = ["Window", "Request", "RequestInit", "RequestMode", "Response"] }
+wasm-bindgen-futures = "0.4"
+futures = "0.3"
