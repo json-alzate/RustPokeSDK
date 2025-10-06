@@ -30,22 +30,17 @@ pub fn multiply_by_two_wasm(number: i32) -> String {
 
 // Exposición para Android (JNI)
 #[cfg(target_os = "android")]
-use jni::JNIEnv;
-#[cfg(target_os = "android")]
-use jni::objects::{JClass, JString};
-#[cfg(target_os = "android")]
-use jni::sys::jstring;
+use jni::{JNIEnv, objects::{JClass, JString}, sys::jint};
 
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_com_poke_sdk_PokeSDK_multiplyByTwo(
-    env: JNIEnv,
-    _class: JClass,
+pub extern "system" fn Java_com_poke_sdk_PokeSDK_multiplyByTwo<'a>(
+    env: JNIEnv<'a>,
+    _class: JClass<'a>,
     number: jint,
-) -> JString {
+) -> JString<'a> {
     let result = multiply_by_two(number);
-    let message = env.new_string(&result.message).expect("Error creando string JNI");
-    message.into_inner()
+    env.new_string(&result.message).expect("Error creando string JNI")
 }
 
 // Exposición para iOS (C interop)
